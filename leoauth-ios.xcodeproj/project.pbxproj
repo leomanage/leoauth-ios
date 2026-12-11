@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXFileReference section */
+		662E64FA30CC5416008431D7 /* TERMS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = TERMS.md; sourceTree = "<group>"; };
+		662E64FC30CC54C1008431D7 /* PRIVACY.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = PRIVACY.md; sourceTree = "<group>"; };
 		66A0240630CAA96000BCF196 /* leoauth-ios.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "leoauth-ios.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -15,8 +17,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
-				PRIVACY.md,
-				TERMS.md,
 			);
 			target = 66A0240530CAA96000BCF196 /* leoauth-ios */;
 		};
@@ -47,6 +47,8 @@
 		66A023FD30CAA96000BCF196 = {
 			isa = PBXGroup;
 			children = (
+				662E64FA30CC5416008431D7 /* TERMS.md */,
+				662E64FC30CC54C1008431D7 /* PRIVACY.md */,
 				66A0240830CAA96000BCF196 /* leoauth-ios */,
 				66A0240730CAA96000BCF196 /* Products */,
 			);
