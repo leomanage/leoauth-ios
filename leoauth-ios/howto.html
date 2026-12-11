@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeoAuth | User Guide</title>
+
+    <style>
+        :root {
+            --red: #dc2626;
+            --white: #ffffff;
+            --text: #202124;
+            --secondary: #6b7280;
+            --border: #e5e7eb;
+            --background: #fff5f5;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--white);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont,
+                         "Segoe UI", sans-serif;
+            font-size: 15px;
+            line-height: 1.7;
+            -webkit-text-size-adjust: 100%;
+        }
+
+        main {
+            max-width: 700px;
+            margin: auto;
+            padding: 24px 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 20px 0 30px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        header img {
+            width: 80px;
+            height: 80px;
+            object-fit: contain;
+        }
+
+        h1 {
+            color: var(--red);
+            font-size: 30px;
+            margin: 8px 0 0;
+        }
+
+        header p {
+            color: var(--secondary);
+            margin: 4px 0;
+        }
+
+        section {
+            padding: 24px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h2 {
+            color: var(--red);
+            font-size: 20px;
+            margin: 0 0 12px;
+        }
+
+        h3 {
+            font-size: 16px;
+            margin: 18px 0 6px;
+        }
+
+        p {
+            margin: 8px 0;
+        }
+
+        ol {
+            padding-left: 22px;
+            margin: 12px 0;
+        }
+
+        li {
+            padding: 3px 0;
+        }
+
+        li::marker {
+            color: var(--red);
+            font-weight: 600;
+        }
+
+        .screenshot {
+            display: block;
+            width: 100%;
+            max-width: 320px;
+            height: auto;
+            margin: 20px auto;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+        }
+
+        .notice {
+            background: var(--background);
+            border-left: 3px solid var(--red);
+            border-radius: 6px;
+            padding: 12px 16px;
+            margin-top: 16px;
+        }
+
+        .notice strong {
+            color: var(--red);
+        }
+
+        footer {
+            text-align: center;
+            padding: 28px 0 12px;
+            color: var(--secondary);
+            font-size: 13px;
+        }
+
+        footer a {
+            color: var(--red);
+            text-decoration: none;
+        }
+
+        a:focus-visible {
+            outline: 2px solid var(--red);
+            outline-offset: 4px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <main>
+
+        <header>
+            <!-- <img src="logo.png" alt="LeoAuth logo"> -->
+
+            <h1>LeoAuth</h1>
+            <p>User Guide</p>
+        </header>
+
+        <section>
+            <h2>Getting Started</h2>
+
+            <p>
+                LeoAuth allows you to securely store authentication
+                credentials and generate time-based one-time passwords
+                directly on your iPhone.
+            </p>
+
+            <p>
+                The application supports both LeoAuth credentials
+                and standard TOTP credentials.
+            </p>
+        </section>
+
+        <section>
+            <h2>Adding a Credential</h2>
+
+            <p>
+                Press the <strong>+</strong> button in the upper-right
+                corner of the main screen to add a credential.
+            </p>
+
+            <!-- <img class="screenshot" src="add-credential.png"
+                      alt="Add credential menu"> -->
+
+            <h3>Scan a QR Code</h3>
+
+            <ol>
+                <li>Select <strong>Scan QR Code</strong>.</li>
+                <li>Allow camera access when prompted.</li>
+                <li>Point your camera at the authentication QR code.</li>
+                <li>The credential will be added automatically.</li>
+            </ol>
+
+            <h3>Manual Entry</h3>
+
+            <ol>
+                <li>Select <strong>Manual Entry</strong>.</li>
+                <li>Enter a name for the credential.</li>
+                <li>Enter the provided authentication secret.</li>
+                <li>Press <strong>Add</strong>.</li>
+            </ol>
+
+            <!-- <img class="screenshot" src="manual-entry.png"
+                      alt="Manual credential entry screen"> -->
+
+            <div class="notice">
+                <strong>Important:</strong> Your authentication secret
+                and QR code are sensitive. Keep them private and secure.
+            </div>
+        </section>
+
+        <section>
+            <h2>Using a Credential</h2>
+
+            <p>
+                Your saved credentials appear on the main screen,
+                displaying their current password and remaining
+                validity period.
+            </p>
+
+            <!-- <img class="screenshot" src="credentials.png"
+                      alt="Saved authentication credentials"> -->
+
+            <ol>
+                <li>Locate the required credential.</li>
+                <li>Tap the credential to copy its password.</li>
+                <li>Paste the password into the requested application.</li>
+            </ol>
+
+            <p>
+                Passwords refresh automatically when their validity
+                period expires. A checkmark appears when a password
+                has been successfully copied.
+            </p>
+
+            <div class="notice">
+                Copied passwords are stored locally on your clipboard
+                and automatically expire when they are no longer valid.
+            </div>
+        </section>
+
+        <section>
+            <h2>Deleting a Credential</h2>
+
+            <ol>
+                <li>Locate the credential you wish to remove.</li>
+                <li>Swipe left on the credential.</li>
+                <li>Press <strong>Delete</strong>.</li>
+                <li>Confirm the deletion.</li>
+            </ol>
+
+            <!-- <img class="screenshot" src="delete-credential.png"
+                      alt="Deleting a saved credential"> -->
+
+            <div class="notice">
+                <strong>Important:</strong> Ensure you have an alternative
+                authentication or recovery method before deleting
+                a credential.
+            </div>
+        </section>
+
+        <section>
+            <h2>Security &amp; Privacy</h2>
+
+            <p>
+                Your authentication credentials are stored using
+                the Apple Keychain.
+            </p>
+
+            <p>
+                LeoAuth generates passwords locally on your device
+                and hides sensitive information when the application
+                becomes inactive.
+            </p>
+        </section>
+
+        <section>
+            <h2>Troubleshooting</h2>
+
+            <h3>My password is not accepted</h3>
+            <p>
+                Ensure your device's date and time are set automatically,
+                and verify that you are using the correct credential.
+            </p>
+
+            <h3>I cannot scan a QR code</h3>
+            <p>
+                Verify that LeoAuth has camera permission in your
+                iPhone settings. Alternatively, use manual entry.
+            </p>
+
+            <h3>My secret is not supported</h3>
+            <p>
+                Verify that the provided secret belongs to a supported
+                LeoAuth or TOTP credential.
+            </p>
+        </section>
+
+        <footer>
+            <strong>LeoAuth by LeoManage</strong>
+
+            <p>Secure authentication. Simplified.</p>
+
+            <a href="https://leomanage.com">LeoManage.com</a>
+
+            <p>&copy; 2026 LeoManage. All rights reserved.</p>
+        </footer>
+
+    </main>
+
+</body>
+</html>

@@ -11,7 +11,7 @@ import SwiftUI
 struct leoauth_iosApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            lock_screen()
         }
     }
 }
