@@ -43,11 +43,11 @@ enum SecretError: LocalizedError {
 private let service_name = "com.leomanage.leoauth.credentials"
 
 // Save a new credential in the Keychain.
-func save_secret(title: String, secret: String, issuer: String = "") throws {
-
+func save_secret(title: String, secret: String, issuer: String = "", id: UUID) throws {
+    
     // Create the credential.
     let credential = SavedSecret(
-        id: UUID(),
+        id: id,
         title: title,
         issuer: issuer,
         secret: secret
@@ -70,7 +70,7 @@ func save_secret(title: String, secret: String, issuer: String = "") throws {
     let query: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: service_name,
-        kSecAttrAccount as String: title,
+        kSecAttrAccount as String: credential.id.uuidString,
         kSecAttrAccessControl as String: access_control,
         kSecValueData as String: encoded_data
     ]

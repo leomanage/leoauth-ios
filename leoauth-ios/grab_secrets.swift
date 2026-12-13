@@ -11,26 +11,20 @@ import LocalAuthentication
 /// This function is meant to retrieve all saved secrets.
 ///
 /// - Returns: A dictionary containing credential titles and secrets.
+/// Retrieve all saved credentials indexed by UUID.
 func grab_secrets_func(
     context: LAContext = LAContext()
-) throws -> [String: (secret: String, issuer: String)] {
+) throws -> [UUID: (title: String, secret: String, issuer: String)] {
 
     let credentials = try get_secrets(context: context)
 
-    var secrets: [String: (secret: String, issuer: String)] = [:]
+    var secrets: [UUID: (title: String, secret: String, issuer: String)] = [:]
 
     for credential in credentials {
 
-        // Check for duplicate credentials.
-        if (secrets[credential.title] != nil) {
-
-            throw SecretValidationError.value_error(
-                "Duplicate credential title"
-            )
-        }
-
         // Store the credential information.
-        secrets[credential.title] = (
+        secrets[credential.id] = (
+            title: credential.title,
             secret: credential.secret,
             issuer: credential.issuer ?? ""
         )

@@ -8,54 +8,83 @@ struct lock_screen: View {
     @State private var error_message = ""
     @State private var authentication_context = LAContext()
     @State private var show_passcode_error = false
+    @State private var show_about = false
     
     var body: some View {
-        
-        VStack(spacing: 20) {
-            
-            if is_unlocked {
-                
-                // Show the main page.
-                main_app(authentication_context: authentication_context)
-                
-            } else {
-                
-                Image("LeoAuthLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 100, height: 100)
-                
-                Text("LeoAuth")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                
-                Text("Please unlock LeoAuth")
-                    .foregroundStyle(.secondary)
-                
-                Button("Unlock") {
-                    authenticate_user()
+
+        if (is_unlocked) {
+
+            // Show the main page.
+            main_app(authentication_context: authentication_context)
+
+        } else {
+
+            NavigationStack {
+
+                VStack(spacing: 20) {
+
+                    Image("LeoAuthLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 100, height: 100)
+
+                    Text("LeoAuth")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+
+                    Text("Please unlock LeoAuth")
+                        .foregroundStyle(.secondary)
+
+                    Button("Unlock") {
+                        authenticate_user()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(is_authenticating)
+
+                    if (!error_message.isEmpty) {
+
+                        Text(error_message)
+                            .foregroundStyle(.red)
+                            .font(.caption)
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(is_authenticating)
-                
-                if !error_message.isEmpty {
-                    Text(error_message)
-                        .foregroundStyle(.red)
-                        .font(.caption)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding()
+                .background(Color.white)
+                .toolbarBackground(.hidden, for: .navigationBar)
+                .toolbar {
+
+                    ToolbarItem(placement: .topBarLeading) {
+
+                        Button {
+                            show_about = true
+                        } label: {
+                            Image(systemName: "info.circle")
+                                .font(.system(size: 25))
+                                .foregroundStyle(.red)
+                        }
+                        .accessibilityLabel("About LeoAuth")
+                    }
+                }
+                .sheet(isPresented: $show_about) {
+                    about_screen()
+                }
+                .alert("Device Passcode Required", isPresented: $show_passcode_error) {
+
+                    Button("OK", role: .cancel) {}
+
+                } message: {
+
+                    Text("For your security, LeoAuth requires a device passcode. Please enable a passcode in your device's Settings and try again.")
                 }
             }
-        }
-        .padding()
-        .alert("Device Passcode Required", isPresented: $show_passcode_error) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("For your security, LeoAuth requires a device passcode. Please enable a passcode in your device's Settings and try again.")
-        }
-        .onAppear {
-            authenticate_user()
+            .tint(.red)
+            .preferredColorScheme(.light)
+            .onAppear {
+                authenticate_user()
+            }
         }
     }
-    
     // Authenticate using biometrics or the device passcode.
     private func authenticate_user() {
         
@@ -109,13 +138,9 @@ struct lock_screen: View {
                     } else {
                         error_message = "Authentication failed."
                     }
-                    
                 }
-                
             }
-            
         }
-        
     }
 }
 #Preview {

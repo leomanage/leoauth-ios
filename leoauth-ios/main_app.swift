@@ -14,8 +14,7 @@ import AVFoundation
 // Define the processed credential structure.
 struct AuthCode: Identifiable {
 
-    var id: String { name }
-
+    let id: UUID
     let name: String
     let code: String
     let interval: Int64
@@ -26,7 +25,7 @@ struct AuthCode: Identifiable {
 struct main_app: View {
 
     // Define the saved credentials.
-    @State private var secrets: [String: (secret: String, issuer: String)] = [:]
+    @State private var secrets: [UUID: (title: String, secret: String, issuer: String)] = [:]
 
     // Define the authentication context.
     let authentication_context: LAContext
@@ -36,7 +35,7 @@ struct main_app: View {
     @State private var load_error = ""
 
     // Define the clipboard states.
-    @State private var copied_id: String?
+    @State private var copied_id: UUID?
     @State private var copied_until: Date?
     @State private var copy_reset_id = UUID()
 
@@ -54,9 +53,11 @@ struct main_app: View {
 
     // Define the credential deletion states.
     @State private var delete_title = ""
+    @State private var delete_id: UUID?
     @State private var show_delete_confirmation = false
     @State private var show_delete_error = false
     @State private var delete_error = ""
+    
     
     // Define the about screen state.
     @State private var show_about = false
@@ -108,14 +109,21 @@ struct main_app: View {
                         // Update the credentials every second.
                             List {
 
-                                ForEach(secrets.keys.sorted(), id: \.self) { title in
+                                ForEach(secrets.keys.sorted {
+                                    let first = secrets[$0]?.title ?? ""
+                                    let second = secrets[$1]?.title ?? ""
 
-                                    if let entry = secrets[title] {
-
+                                    return first == second
+                                        ? $0.uuidString < $1.uuidString
+                                        : first < second
+                                }, id: \.self) { id in
+                                    if let entry = secrets[id] {
+                                        
                                         TimelineView(.periodic(from: .now, by: 1)) { timeline in
 
                                             credential_view(
-                                                title: title,
+                                                id: id,
+                                                title: entry.title,
                                                 secret: entry.secret,
                                                 current_date: timeline.date
                                             )
@@ -134,7 +142,8 @@ struct main_app: View {
 
                                             Button {
 
-                                                delete_title = title
+                                                delete_id = id
+                                                delete_title = entry.title
                                                 show_delete_confirmation = true
 
                                             } label: {
@@ -219,6 +228,7 @@ struct main_app: View {
                 input_name = ""
                 input_secret = ""
                 save_error = ""
+                show_manual = false
 
             }) {
                 manual_entry_view
@@ -278,6 +288,7 @@ struct main_app: View {
             .alert("Delete Credential", isPresented: $show_delete_confirmation) {
 
                 Button("Cancel", role: .cancel) {
+                    delete_id = nil
                     delete_title = ""
                 }
 
@@ -313,6 +324,7 @@ struct main_app: View {
         .onReceive(NotificationCenter.default.publisher(
             for: UIScene.didActivateNotification
         )) { notification in
+            load_secrets()
             set_privacy_screen(notification, hidden: true)
         }
     }
@@ -406,6 +418,7 @@ struct main_app: View {
 
     // Validate the secret and generate the requested password.
     private func process_secret_func(
+        id: UUID,
         title: String,
         secret: String,
         current_date: Date
@@ -465,6 +478,7 @@ struct main_app: View {
 
         // Return the processed credential.
         return AuthCode(
+            id: id,
             name: title,
             code: password,
             interval: interval,
@@ -478,6 +492,7 @@ struct main_app: View {
     // Process and display an individual saved secret.
     @ViewBuilder
     private func credential_view(
+        id: UUID,
         title: String,
         secret: String,
         current_date: Date
@@ -487,6 +502,7 @@ struct main_app: View {
         let result: Result<AuthCode, Error> = Result {
 
             try process_secret_func(
+                id: id,
                 title: title,
                 secret: secret,
                 current_date: current_date
@@ -526,7 +542,7 @@ struct main_app: View {
     private func credential_row(
         _ credential: AuthCode
     ) -> some View {
-        let issuer = secrets[credential.name]?.issuer ?? ""
+        let issuer = secrets[credential.id]?.issuer ?? ""
         return Button {
 
             // Check if the displayed password is still valid.
@@ -675,28 +691,31 @@ struct main_app: View {
     // Delete the selected credential.
     private func delete_credential() {
 
+        guard let id = delete_id else {
+            return
+        }
+
         defer {
+            delete_id = nil
             delete_title = ""
         }
 
         do {
 
-            // Delete the credential from the Keychain.
             try delete_secret_func(
-                title: delete_title,
+                id: id,
                 context: authentication_context
             )
 
-            // Animate the removal of the credential.
             withAnimation(.easeInOut(duration: 0.3)) {
-                secrets[delete_title] = nil
+                secrets[id] = nil
             }
 
         } catch {
 
-            // Display the error.
             delete_error = error.localizedDescription
             show_delete_error = true
+
         }
     }
     
@@ -718,18 +737,12 @@ struct main_app: View {
             save_error = "Name cannot be empty"
             return
         }
-
-        // Check if the title already exists.
-        if (secrets[title] != nil) {
-
-            save_error = "Credential name already exists"
-            return
-        }
-
         do {
+            let id = UUID()
 
             // Validate the secret and verify password generation.
             _ = try process_secret_func(
+                id: id,
                 title: title,
                 secret: input_secret,
                 current_date: Date()
@@ -739,23 +752,18 @@ struct main_app: View {
             try save_secret(
                 title: title,
                 secret: input_secret,
-                issuer: issuer
+                issuer: issuer,
+                id: id
             )
-            
+
             // Animate the addition of the credential.
             withAnimation(.easeInOut(duration: 0.3)) {
-                secrets[title] = (
+                secrets[id] = (
+                    title: title,
                     secret: input_secret,
                     issuer: issuer
                 )
             }
-            
-            // Clear the manual entry fields.
-            input_name = ""
-            input_secret = ""
-            save_error = ""
-            show_manual = false
-            
         } catch is SecretValidationError {
 
             save_error = "Secret not supported"

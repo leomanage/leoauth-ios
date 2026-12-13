@@ -14,20 +14,15 @@ import LocalAuthentication
 /// - Parameter title: The credential title.
 /// - Parameter context: The authentication context.
 func delete_secret_func(
-    title: String,
+    id: UUID,
     context: LAContext
 ) throws {
-
-    // Validate the provided title.
-    guard !title.isEmpty else {
-        throw SecretValidationError.value_error("Invalid credential title")
-    }
 
     // Define the Keychain query.
     let query: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: "com.leomanage.leoauth.credentials",
-        kSecAttrAccount as String: title,
+        kSecAttrAccount as String: id.uuidString,
         kSecUseAuthenticationContext as String: context
     ]
 
