@@ -1,3 +1,9 @@
+---
+title: LeoAuth-IOS Terms of Service
+layout: default
+permalink: /terms/
+---
+
 # LeoAuth — Terms of Use
 
 **Effective Date: December 11, 2026**

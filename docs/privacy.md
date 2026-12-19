@@ -1,3 +1,9 @@
+---
+title: LeoAuth-IOS Privacy Policy
+layout: default
+permalink: /privacy/
+---
+
 # LeoAuth — Privacy Policy
 
 **Effective Date: December 11, 2026**
