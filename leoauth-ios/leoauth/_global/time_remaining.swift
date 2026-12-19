@@ -12,10 +12,13 @@ import Foundation
 /// - Parameters:
 ///   - type: The type of password. This can be totp or leoauth.
 ///   - secret: The full secret. Required only for LeoAuth.
+///   - totp_period: The TOTP interval, must be 15, 30 or, 60 seconds.
+///   - timestamp: An optional Unix timestamp used for deterministic calculations.
 /// - Returns: The remaining time in seconds.
 func time_remaining_func(
     type: Any,
-    secret: String? = nil,
+    secret: Any? = nil,
+    totp_period: Any = 30,
     timestamp provided_timestamp: Int64? = nil
 ) throws -> Int64 {
 
@@ -36,12 +39,13 @@ func time_remaining_func(
     // Check if the secret type is LeoAuth.
     if (type == "leoauth") {
 
-        // Check if the secret was provided.
-        guard let secret = secret else {
+        // Check if the secret is legal.
+        guard let secret = secret as? String,
+              !secret.isEmpty else {
 
             // Raise an error.
-            throw SecretValidationError.type_error(
-                "Secret must be a string"
+            throw SecretValidationError.value_error(
+                "Secret cannot be empty and must be a string"
             )
         }
 
@@ -53,8 +57,19 @@ func time_remaining_func(
     // Check if the secret type is TOTP.
     } else {
 
+        // Check if the TOTP period is supported.
+        guard Swift.type(of: totp_period) == Int.self,
+              let totp_period = totp_period as? Int,
+              [15, 30, 60].contains(totp_period) else {
+
+            // Raise an error.
+            throw SecretValidationError.value_error(
+                "Unsupported period. 15, 30 and 60 seconds are supported"
+            )
+        }
+
         // Set the standard TOTP interval.
-        interval = 30
+        interval = Int64(totp_period)
 
         // Set the standard TOTP epoch.
         epoch = 0

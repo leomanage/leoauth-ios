@@ -201,11 +201,25 @@
 
             <h3>Manual Entry</h3>
 
+            <p>
+                The name and secret are required. The issuer is optional and
+                can help identify the service associated with the credential.
+            </p>
+
             <ol>
                 <li>Select <strong>Manual Entry</strong>.</li>
-                <li>Enter a name for the credential.</li>
-                <li>Enter the provided authentication secret.</li>
-                <li>Press <strong>Add</strong>.</li>
+                <li>Enter the credential name and secret. Add an issuer if you wish.</li>
+                <li>
+                    For a TOTP secret, open <strong>Advanced</strong> to choose
+                    SHA-1, SHA-256, or SHA-512; a 6- or 8-digit code; and a
+                    15-, 30-, or 60-second interval. These settings are optional;
+                    the defaults are SHA-1, 6 digits, and 30 seconds.
+                </li>
+                <li>
+                    Advanced settings apply only to TOTP. LeoAuth secrets
+                    already contain their own settings.
+                </li>
+                <li>Press <strong>Add</strong> to validate and save the credential.</li>
             </ol>
 
             <!-- <img class="screenshot" src="manual-entry.png"

@@ -29,8 +29,8 @@ func delete_secret_func(
     // Delete the saved credential.
     let status = SecItemDelete(query as CFDictionary)
 
-    // Check if the credential was deleted.
-    guard status == errSecSuccess else {
+    // A missing item is already in the requested deleted state.
+    guard status == errSecSuccess || status == errSecItemNotFound else {
         throw SecretError.keychain_error(status)
     }
 }

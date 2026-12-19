@@ -25,7 +25,7 @@ struct AuthCode: Identifiable {
 struct main_app: View {
 
     // Define the saved credentials.
-    @State private var secrets: [UUID: (title: String, secret: String, issuer: String)] = [:]
+    @State private var secrets: [UUID: SavedSecret] = [:]
 
     // Define the authentication context.
     let authentication_context: LAContext
@@ -42,8 +42,13 @@ struct main_app: View {
     // Define the manual entry states.
     @State private var show_manual = false
     @State private var save_error = ""
+    @State private var input_issuer = ""
     @State private var input_name = ""
     @State private var input_secret = ""
+    @State private var input_algorithm = "SHA1"
+    @State private var input_digits = 6
+    @State private var input_period = 30
+    @State private var show_advanced = false
     
     // Define the QR scanning states.
     @State private var show_scanner = false
@@ -61,6 +66,13 @@ struct main_app: View {
     
     // Define the about screen state.
     @State private var show_about = false
+
+    private var manual_secret_type: String? {
+        guard !input_secret.isEmpty else {
+            return nil
+        }
+        return try? check_secret_type_func(secret: input_secret)
+    }
     
     var body: some View {
 
@@ -125,6 +137,10 @@ struct main_app: View {
                                                 id: id,
                                                 title: entry.title,
                                                 secret: entry.secret,
+                                                type: entry.type,
+                                                algorithm: entry.algorithm,
+                                                digits: entry.digits,
+                                                period: entry.period,
                                                 current_date: timeline.date
                                             )
                                         }
@@ -203,9 +219,7 @@ struct main_app: View {
                         Button {
 
                             // Reset the manual entry fields.
-                            input_name = ""
-                            input_secret = ""
-                            save_error = ""
+                            reset_manual_fields()
                             show_manual = true
 
                         } label: {
@@ -225,9 +239,7 @@ struct main_app: View {
             .sheet(isPresented: $show_manual, onDismiss: {
 
                 // Clear the manual entry fields.
-                input_name = ""
-                input_secret = ""
-                save_error = ""
+                reset_manual_fields()
                 show_manual = false
 
             }) {
@@ -421,6 +433,10 @@ struct main_app: View {
         id: UUID,
         title: String,
         secret: String,
+        type: String? = nil,
+        algorithm: String? = nil,
+        digits: Int? = nil,
+        period: Int? = nil,
         current_date: Date
     ) throws -> AuthCode {
 
@@ -433,6 +449,11 @@ struct main_app: View {
         let secret_type = try check_secret_type_func(
             secret: secret
         )
+        if let type, type != secret_type {
+            throw SecretValidationError.value_error(
+                "Credential type does not match secret"
+            )
+        }
 
         // Define the generated password and interval.
         let password: String
@@ -454,12 +475,16 @@ struct main_app: View {
 
         } else {
 
-            // Set the standard TOTP interval.
-            interval = 30
+            // Set the TOTP interval.
+            let totp_period = period ?? 30
+            interval = Int64(totp_period)
 
             // Generate the TOTP password.
-            password = try create_otp_password_func(
+            password = try create_totp_password_func(
                 secret: secret,
+                algorithm: algorithm ?? "SHA1",
+                digits: digits ?? 6,
+                period: totp_period,
                 timestamp: timestamp
             )
         }
@@ -468,6 +493,7 @@ struct main_app: View {
         let remaining = try time_remaining_func(
             type: secret_type,
             secret: secret,
+            totp_period: period ?? 30,
             timestamp: timestamp
         )
 
@@ -495,6 +521,10 @@ struct main_app: View {
         id: UUID,
         title: String,
         secret: String,
+        type: String?,
+        algorithm: String?,
+        digits: Int?,
+        period: Int?,
         current_date: Date
     ) -> some View {
 
@@ -505,6 +535,10 @@ struct main_app: View {
                 id: id,
                 title: title,
                 secret: secret,
+                type: type,
+                algorithm: algorithm,
+                digits: digits,
+                period: period,
                 current_date: current_date
             )
         }
@@ -722,12 +756,21 @@ struct main_app: View {
     // MARK: - Credential Saving
 
     // Validate and securely save the provided credential.
-    private func save_credential(issuer: String = "") {
+    private func save_credential(
+        issuer: String? = nil,
+        type: String? = nil,
+        algorithm: String? = nil,
+        digits: Int? = nil,
+        period: Int? = nil
+    ) {
 
         save_error = ""
 
         // Normalize the provided title.
         let title = input_name.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        let issuer_value = (issuer ?? input_issuer).trimmingCharacters(
             in: .whitespacesAndNewlines
         )
 
@@ -737,14 +780,35 @@ struct main_app: View {
             save_error = "Name cannot be empty"
             return
         }
+
+        if (!(1...256).contains(title.unicodeScalars.count) || title.contains(":")) {
+            save_error = "Name must be 1-256 characters and cannot contain a colon"
+            return
+        }
+
+        if (issuer_value.unicodeScalars.count > 256 || issuer_value.contains(":")) {
+            save_error = "Issuer must be up to 256 characters and cannot contain a colon"
+            return
+        }
+
         do {
             let id = UUID()
+            let secret_type = try check_secret_type_func(secret: input_secret)
+            if let type, type != secret_type {
+                throw SecretValidationError.value_error(
+                    "Credential type does not match secret"
+                )
+            }
 
             // Validate the secret and verify password generation.
             _ = try process_secret_func(
                 id: id,
                 title: title,
                 secret: input_secret,
+                type: secret_type,
+                algorithm: algorithm,
+                digits: digits,
+                period: period,
                 current_date: Date()
             )
 
@@ -752,21 +816,31 @@ struct main_app: View {
             try save_secret(
                 title: title,
                 secret: input_secret,
-                issuer: issuer,
-                id: id
+                issuer: issuer_value,
+                id: id,
+                type: secret_type,
+                algorithm: algorithm,
+                digits: digits,
+                period: period
             )
 
             // Animate the addition of the credential.
             withAnimation(.easeInOut(duration: 0.3)) {
-                secrets[id] = (
+                secrets[id] = SavedSecret(
+                    id: id,
                     title: title,
+                    issuer: issuer_value,
                     secret: input_secret,
-                    issuer: issuer
+                    type: secret_type,
+                    algorithm: secret_type == "totp" ? (algorithm ?? "SHA1") : nil,
+                    digits: secret_type == "totp" ? (digits ?? 6) : nil,
+                    period: secret_type == "totp" ? (period ?? 30) : nil
                 )
             }
-        } catch is SecretValidationError {
+            show_manual = false
+        } catch let error as SecretValidationError {
 
-            save_error = "Secret not supported"
+            save_error = error.localizedDescription
 
         } catch {
 
@@ -831,6 +905,7 @@ struct main_app: View {
 
         // Clear the credential fields after processing.
         defer {
+            input_issuer = ""
             input_name = ""
             input_secret = ""
             save_error = ""
@@ -845,8 +920,9 @@ struct main_app: View {
             let parameters = try decode_uri_func(uri: uri)
 
             // Extract the credential parameters.
-            guard let name = parameters["Name"],
-                  let secret = parameters["Secret"] else {
+            guard let name = parameters["Name"] as? String,
+                let secret = parameters["Secret"] as? String,
+                let type = parameters["Type"] as? String else {
 
                 throw SecretValidationError.value_error(
                     "Invalid credential parameters"
@@ -858,7 +934,13 @@ struct main_app: View {
             input_secret = secret
 
             // Validate and securely save the credential.
-            save_credential(issuer: parameters["Issuer"] ?? "")
+            save_credential(
+                issuer: parameters["Issuer"] as? String ?? "",
+                type: type,
+                algorithm: parameters["Algorithm"] as? String,
+                digits: parameters["Digits"] as? Int,
+                period: parameters["Period"] as? Int
+            )
 
             // Check if saving failed.
             if (!save_error.isEmpty) {
@@ -877,6 +959,17 @@ struct main_app: View {
     
     // MARK: - Manual Entry
 
+    private func reset_manual_fields() {
+        input_issuer = ""
+        input_name = ""
+        input_secret = ""
+        input_algorithm = "SHA1"
+        input_digits = 6
+        input_period = 30
+        show_advanced = false
+        save_error = ""
+    }
+
     // Display the manual credential addition screen.
     private var manual_entry_view: some View {
 
@@ -886,11 +979,56 @@ struct main_app: View {
 
                 Section("Manual Entry") {
 
-                    TextField("Name", text: $input_name)
+                    TextField("Issuer (Optional)", text: $input_issuer)
+                        .textInputAutocapitalization(.words)
 
-                    SecureField("Secret", text: $input_secret)
+                    TextField("Name (Required)", text: $input_name)
+
+                    SecureField("Secret (Required)", text: $input_secret)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
+                }
+
+                Section {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            show_advanced.toggle()
+                        }
+                    } label: {
+                        Label(
+                            "Advanced",
+                            systemImage: show_advanced ? "chevron.up" : "chevron.down"
+                        )
+                        .font(.footnote)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.vertical, 6)
+                    .disabled(manual_secret_type != "totp")
+                }
+
+                if (manual_secret_type == "totp" && show_advanced) {
+                    Section("TOTP Options") {
+                        Picker("Hash Algorithm", selection: $input_algorithm) {
+                            Text("SHA-1").tag("SHA1")
+                            Text("SHA-256").tag("SHA256")
+                            Text("SHA-512").tag("SHA512")
+                        }
+                        .pickerStyle(.segmented)
+
+                        Picker("Code Length", selection: $input_digits) {
+                            Text("6").tag(6)
+                            Text("8").tag(8)
+                        }
+                        .pickerStyle(.segmented)
+
+                        Picker("Time Interval", selection: $input_period) {
+                            Text("15s").tag(15)
+                            Text("30s").tag(30)
+                            Text("60s").tag(60)
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    .tint(.red)
                 }
             }
             .navigationTitle("Add Credential")
@@ -922,7 +1060,12 @@ struct main_app: View {
 
                     Button("Add") {
 
-                        save_credential()
+                        save_credential(
+                            issuer: input_issuer,
+                            algorithm: input_algorithm,
+                            digits: input_digits,
+                            period: input_period
+                        )
                     }
                     .disabled(
                         input_name.isEmpty ||

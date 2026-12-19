@@ -15,6 +15,10 @@ struct SavedSecret: Codable, Identifiable {
     let title: String
     var issuer: String? = nil
     let secret: String
+    var type: String? = nil
+    var algorithm: String? = nil
+    var digits: Int? = nil
+    var period: Int? = nil
 }
 
 enum SecretError: LocalizedError {
@@ -43,14 +47,33 @@ enum SecretError: LocalizedError {
 private let service_name = "com.leomanage.leoauth.credentials"
 
 // Save a new credential in the Keychain.
-func save_secret(title: String, secret: String, issuer: String = "", id: UUID) throws {
+func save_secret(
+    title: String,
+    secret: String,
+    issuer: String = "",
+    id: UUID,
+    type: String? = nil,
+    algorithm: String? = nil,
+    digits: Int? = nil,
+    period: Int? = nil
+) throws {
+
+    // Validate and resolve the credential type.
+    let actual_type = try check_secret_type_func(secret: secret)
+    if let type, type != actual_type {
+        throw SecretValidationError.value_error("Credential type does not match secret")
+    }
     
     // Create the credential.
     let credential = SavedSecret(
         id: id,
         title: title,
         issuer: issuer,
-        secret: secret
+        secret: secret,
+        type: actual_type,
+        algorithm: actual_type == "totp" ? (algorithm ?? "SHA1") : nil,
+        digits: actual_type == "totp" ? (digits ?? 6) : nil,
+        period: actual_type == "totp" ? (period ?? 30) : nil
     )
 
     // Encode the credential.

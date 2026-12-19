@@ -11,17 +11,12 @@ import Foundation
 ///
 /// - Parameter uri: The raw URI from a scan.
 /// - Returns: The decoded URI parameters.
-func decode_uri_func(uri: Any) throws -> [String: String] {
+func decode_uri_func(uri: Any) throws -> [String: Any] {
 
     // Validate the URI type and length.
     guard let uri = uri as? String,
           (20...4096).contains(uri.unicodeScalars.count) else {
-        throw SecretValidationError.value_error("Invalid URI length")
-    }
-
-    // Check for illegal control characters.
-    if (uri.utf8.contains(where: { $0 < 32 || $0 == 127 })) {
-        throw SecretValidationError.value_error("Invalid URI encoding")
+        throw SecretValidationError.value_error("Invalid URI length or type")
     }
 
     // Check the URI type.
@@ -38,30 +33,27 @@ func decode_uri_func(uri: Any) throws -> [String: String] {
         throw SecretValidationError.value_error("Invalid URI type")
     }
 
-    // Check if a fragment was provided.
-    let fragment_parts = uri.utf8.dropFirst(prefix.utf8.count)
-        .split(separator: 35, maxSplits: 1, omittingEmptySubsequences: false)
-
-    if (fragment_parts.count == 2 && !fragment_parts[1].isEmpty) {
+    // Python rejects any URI containing a fragment marker, including an empty fragment.
+    if (uri.utf8.contains(35)) {
         throw SecretValidationError.value_error("URI fragmented")
     }
 
-    // Decode the URI.
-    let uri_parts = fragment_parts[0]
-        .split(separator: 63, maxSplits: 1, omittingEmptySubsequences: false)
+    // urlsplit removes tabs and line breaks before separating the path and query.
+    let split_uri = String(uri.filter { $0 != "\t" && $0 != "\r" && $0 != "\n" })
+    let remainder = String(decoding: split_uri.utf8.dropFirst(prefix.utf8.count), as: UTF8.self)
+    let uri_parts = remainder.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
 
     // Extract the label.
     let label = try _decode_uri_component_func(
-        value: String(decoding: uri_parts[0], as: UTF8.self)
+        value: String(uri_parts[0])
     )
 
     // Extract the parameters.
-    var parameters: [Data: String] = [:]
+    var parameters: [String: String] = [:]
 
-    if (uri_parts.count == 2 && !uri_parts[1].isEmpty) {
+    if (uri_parts.count == 2) {
 
-        let fields = uri_parts[1]
-            .split(separator: 38, omittingEmptySubsequences: false)
+        let fields = uri_parts[1].split(separator: "&", omittingEmptySubsequences: true)
 
         // Validate the number of parameters.
         if (fields.count > 20) {
@@ -73,11 +65,7 @@ func decode_uri_func(uri: Any) throws -> [String: String] {
         for field in fields {
 
             // Split the parameter into its key and value.
-            let parts = field.split(
-                separator: 61,
-                maxSplits: 1,
-                omittingEmptySubsequences: false
-            )
+            let parts = field.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
 
             if (parts.count != 2) {
                 throw SecretValidationError.value_error(
@@ -87,89 +75,119 @@ func decode_uri_func(uri: Any) throws -> [String: String] {
 
             // Decode the parameter.
             let key = try _decode_uri_component_func(
-                value: String(decoding: parts[0], as: UTF8.self),
+                value: String(parts[0]),
                 query: true
             )
 
             let value = try _decode_uri_component_func(
-                value: String(decoding: parts[1], as: UTF8.self),
+                value: String(parts[1]),
                 query: true
             )
 
             // Check for duplicate parameters.
-            let key_data = Data(key.utf8)
-
-            if (parameters[key_data] != nil) {
+            if (parameters[key] != nil) {
                 throw SecretValidationError.value_error(
-                    "Duplicate URI parameter"
+                    "Duplicate URI parameters"
                 )
             }
 
-            parameters[key_data] = value
+            parameters[key] = value
         }
     }
 
-    // Extract the secret and issuer.
-    let secret = parameters[Data("secret".utf8)] ?? ""
-    var issuer = parameters[Data("issuer".utf8)] ?? ""
-
-    // Extract the name and issuer from the label.
-    let label_parts = label.utf8.split(
-        separator: 58,
-        maxSplits: 1,
-        omittingEmptySubsequences: false
-    )
-
+    // Extract the name and optional label issuer.
     let name: String
-
-    if (label_parts.count == 2) {
-
-        let label_issuer = String(decoding: label_parts[0], as: UTF8.self)
-        name = String(decoding: label_parts[1], as: UTF8.self)
-
-        // Check if the issuers match.
-        if (!issuer.isEmpty && !issuer.utf8.elementsEqual(label_issuer.utf8)) {
-            throw SecretValidationError.value_error(
-                "Issuer mismatch between the label and URI parameters"
-            )
+    let label_issuer: String?
+    if let colon_index = label.firstIndex(of: ":") {
+        let extracted_issuer = String(label[..<colon_index])
+        guard !extracted_issuer.isEmpty else {
+            throw SecretValidationError.value_error("Invalid label issuer")
         }
 
-        issuer = label_issuer
-
+        label_issuer = extracted_issuer
+        let raw_name = String(label[label.index(after: colon_index)...])
+        name = String(raw_name.drop(while: { $0 == " " }))
     } else {
+        label_issuer = nil
         name = label
     }
 
-    // Validate the parameter lengths.
-    if (!(1...256).contains(name.unicodeScalars.count)) {
-        throw SecretValidationError.value_error("Invalid name length")
+    // Validate the name.
+    if (!(1...256).contains(name.unicodeScalars.count) || name.contains(":")) {
+        throw SecretValidationError.value_error(
+            "Account name must be a string of 1–256 characters and not contain a colon"
+        )
     }
 
-    if (!(1...2048).contains(secret.unicodeScalars.count)) {
-        throw SecretValidationError.value_error("Invalid secret length")
+    // Resolve the issuer and reject conflicting or invalid values.
+    let param_issuer = parameters["issuer"]
+    if let param_issuer, !param_issuer.isEmpty,
+       let label_issuer, param_issuer != label_issuer {
+        throw SecretValidationError.value_error(
+            "Issuer mismatch between label and query parameter"
+        )
     }
 
-    if (issuer.unicodeScalars.count > 256) {
-        throw SecretValidationError.value_error("Invalid issuer length")
+    let issuer: String? = (param_issuer?.isEmpty == false ? param_issuer : nil) ?? label_issuer
+    if let issuer,
+       (issuer.unicodeScalars.count > 256 || issuer.contains(":")) {
+        throw SecretValidationError.value_error(
+            "Issuer must be a string of up to 256 characters and cannot contain a colon"
+        )
     }
+
+    // Extract the secret.
+    let secret = parameters["secret"] ?? ""
 
     // Check the secret type.
     let secret_type = try check_secret_type_func(secret: secret)
 
-    // Check if there was a type miss-match.
+    // Check if there was a type mismatch.
     if (secret_type != uri_type) {
         throw SecretValidationError.value_error(
-            "URI-secret type miss-match"
+            "URI-secret type mismatch"
         )
     }
 
-    // Return the decoded parameters.
-    return [
+    // Construct the decoded parameters.
+    var decoded_parameters: [String: Any] = [
         "Type": secret_type,
         "Name": name,
-        "Secret": secret,
-        "Issuer": issuer
+        "Secret": secret
     ]
+
+    if let issuer {
+        decoded_parameters["Issuer"] = issuer
+    }
+
+    if (secret_type == "totp") {
+        let algorithm = parameters["algorithm"] ?? "SHA1"
+        if (!["SHA1", "SHA256", "SHA512"].contains(algorithm)) {
+            throw SecretValidationError.value_error(
+                "Unsupported algorithm. SHA1, SHA256, and SHA512 are supported"
+            )
+        }
+
+        let digits = parameters["digits"] ?? "6"
+        if (digits != "6" && digits != "8") {
+            throw SecretValidationError.value_error(
+                "Unsupported password length. 6 and 8 are supported"
+            )
+        }
+
+        let period = parameters["period"] ?? "30"
+        if (period != "15" && period != "30" && period != "60") {
+            throw SecretValidationError.value_error(
+                "Unsupported period. 15, 30 and 60 seconds are supported"
+            )
+        }
+
+        decoded_parameters["Algorithm"] = algorithm
+        decoded_parameters["Digits"] = digits == "8" ? 8 : 6
+        decoded_parameters["Period"] = period == "15" ? 15 : period == "60" ? 60 : 30
+    }
+
+    return decoded_parameters
 }
 
 
@@ -183,17 +201,43 @@ private func _decode_uri_component_func(
     query: Bool = false
 ) throws -> String {
 
-    // Convert plus signs to spaces for query parameters.
-    let encoded_value = query ? String(
-        decoding: value.utf8.map { $0 == 43 ? 32 : $0 },
-        as: UTF8.self
-    ) : value
+    // Decode percent escapes as bytes, preserving malformed escapes like urllib.unquote.
+    let input = Array(value.utf8)
+    var decoded_bytes: [UInt8] = []
+    var index = 0
 
-    // Decode the percent-encoded value.
-    guard let decoded_value = encoded_value.removingPercentEncoding else {
+    while index < input.count {
+        if (query && input[index] == 43) {
+            decoded_bytes.append(32)
+            index += 1
+        } else if (input[index] == 37 && index + 2 < input.count),
+                  let high = _uri_hex_value_func(input[index + 1]),
+                  let low = _uri_hex_value_func(input[index + 2]) {
+            decoded_bytes.append(high * 16 + low)
+            index += 3
+        } else {
+            decoded_bytes.append(input[index])
+            index += 1
+        }
+    }
+
+    guard let decoded_value = String(bytes: decoded_bytes, encoding: .utf8) else {
         throw SecretValidationError.value_error("Invalid URI encoding")
     }
 
     // Return the decoded value.
     return decoded_value
+}
+
+private func _uri_hex_value_func(_ byte: UInt8) -> UInt8? {
+    switch byte {
+    case 48...57:
+        return byte - 48
+    case 65...70:
+        return byte - 55
+    case 97...102:
+        return byte - 87
+    default:
+        return nil
+    }
 }

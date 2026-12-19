@@ -14,20 +14,16 @@ import LocalAuthentication
 /// Retrieve all saved credentials indexed by UUID.
 func grab_secrets_func(
     context: LAContext = LAContext()
-) throws -> [UUID: (title: String, secret: String, issuer: String)] {
+) throws -> [UUID: SavedSecret] {
 
     let credentials = try get_secrets(context: context)
 
-    var secrets: [UUID: (title: String, secret: String, issuer: String)] = [:]
+    var secrets: [UUID: SavedSecret] = [:]
 
     for credential in credentials {
 
         // Store the credential information.
-        secrets[credential.id] = (
-            title: credential.title,
-            secret: credential.secret,
-            issuer: credential.issuer ?? ""
-        )
+        secrets[credential.id] = credential
     }
 
     return secrets

@@ -76,6 +76,19 @@ func _validate_leoauth_secret_func(
     secret: String
 ) throws -> Bool {
 
+    // Set the supported versions and algorithms.
+    let supported_secret_versions = [1]
+    let supported_algorithm_types = [1, 2, 3]
+
+    // Check if no secret was provided.
+    if (secret.isEmpty) {
+
+        // Raise an error.
+        throw SecretValidationError.value_error(
+            "Secret cannot be empty and must be a string"
+        )
+    }
+
     // Check if the secret follows the LeoAuth format.
     if (secret.utf8.first != 58 || secret.utf8.last != 58) {
 
@@ -93,7 +106,7 @@ func _validate_leoauth_secret_func(
         .map { String(decoding: $0, as: UTF8.self) }
 
     // Check if all required components are provided.
-    if (secret_parts.count != 6) {
+    if (secret_parts.count != 8) {
 
         // Raise an error.
         throw SecretValidationError.value_error(
@@ -102,12 +115,14 @@ func _validate_leoauth_secret_func(
     }
 
     // Extract the components.
-    let secret_key = secret_parts[0]
-    let rak = secret_parts[1]
-    let password_type = secret_parts[2]
-    let interval = secret_parts[3]
-    let epoch = secret_parts[4]
-    let checksum = secret_parts[5]
+    let version = secret_parts[0]
+    let algorithm = secret_parts[1]
+    let secret_key = secret_parts[2]
+    let rak = secret_parts[3]
+    let password_type = secret_parts[4]
+    let interval = secret_parts[5]
+    let epoch = secret_parts[6]
+    let checksum = secret_parts[7]
 
     // Check if the checksum follows the required format.
     if (_fullmatch_func(
@@ -139,6 +154,60 @@ func _validate_leoauth_secret_func(
         // Raise an error.
         throw SecretValidationError.value_error(
             "Checksum failed"
+        )
+    }
+
+    // Check if the version follows the required format.
+    if (_fullmatch_func(pattern: "[0-9]+", value: version) == nil) {
+
+        // Raise an error.
+        throw SecretValidationError.value_error(
+            "Invalid LeoAuth version"
+        )
+    }
+
+    // Convert the version into an integer and validate its range.
+    guard let version_value = Int(version), (1..<100).contains(version_value) else {
+
+        // Raise an error.
+        throw SecretValidationError.value_error(
+            "Version is not legal. Must be from 1-99"
+        )
+    }
+
+    // Check if the version is supported.
+    if (!supported_secret_versions.contains(version_value)) {
+
+        // Raise an error.
+        throw SecretValidationError.value_error(
+            "Version is not supported"
+        )
+    }
+
+    // Check if the algorithm follows the required format.
+    if (_fullmatch_func(pattern: "[0-9]+", value: algorithm) == nil) {
+
+        // Raise an error.
+        throw SecretValidationError.value_error(
+            "Invalid LeoAuth algorithm"
+        )
+    }
+
+    // Convert the algorithm into an integer and validate its range.
+    guard let algorithm_value = Int(algorithm), (1..<100).contains(algorithm_value) else {
+
+        // Raise an error.
+        throw SecretValidationError.value_error(
+            "Algorithm is not legal. Must be from 1-99"
+        )
+    }
+
+    // Check if the algorithm is supported.
+    if (!supported_algorithm_types.contains(algorithm_value)) {
+
+        // Raise an error.
+        throw SecretValidationError.value_error(
+            "Algorithm is not supported"
         )
     }
 
@@ -235,11 +304,11 @@ func _validate_leoauth_secret_func(
     )!
 
     // Check if the password length is illegal.
-    if (password_length < 3 || password_length > 30) {
+    if (password_length < 4 || password_length > 30) {
 
         // Raise an error.
         throw SecretValidationError.value_error(
-            "Password length must be between 3 - 30 characters"
+            "Password length must be between 4 - 30 characters"
         )
     }
 
@@ -313,7 +382,16 @@ func _validate_totp_secret_func(
 
         // Raise an error.
         throw SecretValidationError.value_error(
-            "TOTP secret cannot be empty"
+            "TOTP secret cannot be empty and should be a string"
+        )
+    }
+
+    // Check if the secret is too long.
+    if (secret.unicodeScalars.count > 296) {
+
+        // Raise an error.
+        throw SecretValidationError.value_error(
+            "Secret cannot exceed 296 characters"
         )
     }
 

@@ -27,11 +27,11 @@ func parse_secret_func(secret: String) throws -> (
         .components(separatedBy: ":")
 
     // Extract the components.
-    let secret_key = secret_parts[0]
-    let rak = secret_parts[1]
-    let password_type = secret_parts[2]
-    let interval = secret_parts[3]
-    let epoch = secret_parts[4]
+    let secret_key = secret_parts[2]
+    let rak = secret_parts[3]
+    let password_type = secret_parts[4]
+    let interval = secret_parts[5]
+    let epoch = secret_parts[6]
 
     // Check if the password type follows the required format.
     guard let password_type_match = _fullmatch_func(
