@@ -95,13 +95,13 @@ struct about_screen: View {
                 Section("Legal") {
 
                     Link(destination: URL(
-                        string: "https://leomanage.com/privacy"
+                        string: "https://leomanage.github.io/leoauth-ios/privacy"
                     )!) {
                         Label("Privacy Policy", systemImage: "hand.raised")
                     }
 
                     Link(destination: URL(
-                        string: "https://leomanage.com/terms"
+                        string: "https://leomanage.github.io/leoauth-ios/terms"
                     )!) {
                         Label("Terms of Use", systemImage: "doc.text")
                     }

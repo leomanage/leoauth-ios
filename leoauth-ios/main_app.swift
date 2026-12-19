@@ -989,46 +989,47 @@ struct main_app: View {
                         .textInputAutocapitalization(.never)
                 }
 
-                Section {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            show_advanced.toggle()
+                if (manual_secret_type == "totp") {
+                    Section {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                show_advanced.toggle()
+                            }
+                        } label: {
+                            Label(
+                                "Advanced",
+                                systemImage: show_advanced ? "chevron.up" : "chevron.down"
+                            )
+                            .font(.footnote)
                         }
-                    } label: {
-                        Label(
-                            "Advanced",
-                            systemImage: show_advanced ? "chevron.up" : "chevron.down"
-                        )
-                        .font(.footnote)
+                        .buttonStyle(.plain)
+                        .padding(.vertical, 6)
                     }
-                    .buttonStyle(.plain)
-                    .padding(.vertical, 6)
-                    .disabled(manual_secret_type != "totp")
-                }
 
-                if (manual_secret_type == "totp" && show_advanced) {
-                    Section("TOTP Options") {
-                        Picker("Hash Algorithm", selection: $input_algorithm) {
-                            Text("SHA-1").tag("SHA1")
-                            Text("SHA-256").tag("SHA256")
-                            Text("SHA-512").tag("SHA512")
-                        }
-                        .pickerStyle(.segmented)
+                    if (show_advanced) {
+                        Section("TOTP Options") {
+                            Picker("Hash Algorithm", selection: $input_algorithm) {
+                                Text("SHA-1").tag("SHA1")
+                                Text("SHA-256").tag("SHA256")
+                                Text("SHA-512").tag("SHA512")
+                            }
+                            .pickerStyle(.segmented)
 
-                        Picker("Code Length", selection: $input_digits) {
-                            Text("6").tag(6)
-                            Text("8").tag(8)
-                        }
-                        .pickerStyle(.segmented)
+                            Picker("Code Length", selection: $input_digits) {
+                                Text("6").tag(6)
+                                Text("8").tag(8)
+                            }
+                            .pickerStyle(.segmented)
 
-                        Picker("Time Interval", selection: $input_period) {
-                            Text("15s").tag(15)
-                            Text("30s").tag(30)
-                            Text("60s").tag(60)
+                            Picker("Time Interval", selection: $input_period) {
+                                Text("15s").tag(15)
+                                Text("30s").tag(30)
+                                Text("60s").tag(60)
+                            }
+                            .pickerStyle(.segmented)
                         }
-                        .pickerStyle(.segmented)
+                        .tint(.red)
                     }
-                    .tint(.red)
                 }
             }
             .navigationTitle("Add Credential")
