@@ -1,5 +1,5 @@
 //
-//  create_totp_password.swift
+//  generate_totp_password.swift
 //  leoauth-ios
 //
 //  Created by Adam Nofa on 10/12/2026.
@@ -7,7 +7,6 @@
 
 import Foundation
 import CryptoKit
-import CoreFoundation
 
 /// Decode and validate the Base32 secret used for standard TOTP.
 ///
@@ -56,15 +55,13 @@ private func _decode_secret_func(
 ///   - secret: The Base32 secret used to generate the OTP.
 ///   - algorithm: The HMAC algorithm. Supported values are SHA1, SHA256, and SHA512.
 ///   - digits: The password length. Supported values are 6 and 8.
-///   - period: The time period in seconds. Supported values are 30 and 60.
-///   - timestamp: An optional Unix timestamp.
+///   - period: The time period in seconds. Supported values are 15, 30, and 60.
 /// - Returns: The generated TOTP password.
-func create_totp_password_func(
+func generate_totp_password_func(
     secret: String,
     algorithm: Any? = "SHA1",
     digits: Any? = 6,
-    period: Any? = 30,
-    timestamp: Any? = nil
+    period: Any? = 30
 ) throws -> String {
 
     // Decode and validate the provided secret.
@@ -127,31 +124,7 @@ func create_totp_password_func(
         period_value = 30
     }
 
-    // Define the timestamp.
-    let timestamp_value: Double
-
-    // Check if a timestamp was provided.
-    if let provided_timestamp = timestamp {
-
-        // Check if the timestamp is of a valid type.
-        guard let numeric_timestamp = provided_timestamp as? NSNumber,
-              CFGetTypeID(numeric_timestamp) != CFBooleanGetTypeID(),
-              !(numeric_timestamp is NSDecimalNumber) else {
-
-            // Raise an error.
-                        throw SecretValidationError.value_error(
-                "Timestamp must be an integer or float"
-            )
-        }
-
-        // Convert the timestamp into a numeric value.
-        timestamp_value = numeric_timestamp.doubleValue
-
-    } else {
-
-        // Set the current timestamp.
-        timestamp_value = Date().timeIntervalSince1970
-    }
+    let timestamp_value = Date().timeIntervalSince1970
 
     // Check if the timestamp is valid.
     if (!(timestamp_value >= 0 &&

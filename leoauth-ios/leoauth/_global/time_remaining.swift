@@ -50,7 +50,7 @@ func time_remaining_func(
         }
 
         // Validate and extract the LeoAuth credential components.
-        (_, _, _, _, _, interval, epoch) = try parse_secret_func(
+        (_, _, _, _, _, interval, epoch, _) = try parse_secret_func(
             secret: secret
         )
 

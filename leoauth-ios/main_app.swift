@@ -463,14 +463,13 @@ struct main_app: View {
         if (secret_type == "leoauth") {
 
             // Extract the LeoAuth credential components.
-            (_, _, _, _, _, interval, _) = try parse_secret_func(
+            (_, _, _, _, _, interval, _, _) = try parse_secret_func(
                 secret: secret
             )
 
             // Generate the LeoAuth password.
-            password = try create_leoauth_password_func(
-                secret: secret,
-                timestamp: timestamp
+            password = try generate_leoauth_password_func(
+                secret: secret
             )
 
         } else {
@@ -480,12 +479,11 @@ struct main_app: View {
             interval = Int64(totp_period)
 
             // Generate the TOTP password.
-            password = try create_totp_password_func(
+            password = try generate_totp_password_func(
                 secret: secret,
                 algorithm: algorithm ?? "SHA1",
                 digits: digits ?? 6,
-                period: totp_period,
-                timestamp: timestamp
+                period: totp_period
             )
         }
 

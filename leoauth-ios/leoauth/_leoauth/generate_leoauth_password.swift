@@ -1,5 +1,5 @@
 //
-//  create_leoauth_password.swift
+//  generate_leoauth_password.swift
 //  leoauth-ios
 //
 //  Created by Adam Nofa on 10/12/2026.
@@ -7,14 +7,13 @@
 
 import Foundation
 import CryptoKit
-import CoreFoundation
 
 /// Extract the LeoAuth credential components.
 ///
 /// - Parameter secret: The provided LeoAuth secret.
 /// - Returns: The decoded and parsed information from the secret.
 func parse_secret_func(secret: String) throws -> (
-    Data, Data, String, String, Int, Int64, Int64
+    Data, Data, String, String, Int, Int64, Int64, String
 ) {
 
     // Validate the secret.
@@ -27,6 +26,7 @@ func parse_secret_func(secret: String) throws -> (
         .components(separatedBy: ":")
 
     // Extract the components.
+    let algorithm_id = secret_parts[1]
     let secret_key = secret_parts[2]
     let rak = secret_parts[3]
     let password_type = secret_parts[4]
@@ -93,6 +93,21 @@ func parse_secret_func(secret: String) throws -> (
     // Convert the epoch into an integer.
     let epoch_value = Int64(epoch)!
 
+    // Convert the algorithm ID into its name.
+    let algorithm: String
+    switch algorithm_id {
+    case "1":
+        algorithm = "SHA1"
+    case "2":
+        algorithm = "SHA256"
+    case "3":
+        algorithm = "SHA512"
+    default:
+        throw SecretValidationError.value_error(
+            "Algorithm is not supported"
+        )
+    }
+
     // Return the decoded components and password policy.
     return (
         decoded_secret_key,
@@ -101,20 +116,16 @@ func parse_secret_func(secret: String) throws -> (
         password_characters,
         password_length,
         interval_value,
-        epoch_value
+        epoch_value,
+        algorithm
     )
 }
 
 /// This function is meant to generate the password using a LeoAuth secret.
 ///
-/// - Parameters:
-///   - secret: The LeoAuth secret.
-///   - timestamp: An optional Unix timestamp used to generate the password.
+/// - Parameter secret: The LeoAuth secret.
 /// - Returns: The generated LeoAuth password.
-func create_leoauth_password_func(
-    secret: String,
-    timestamp: Any? = nil
-) throws -> String {
+func generate_leoauth_password_func(secret: String) throws -> String {
 
     // Validate and extract the LeoAuth credential components.
     let (
@@ -124,34 +135,11 @@ func create_leoauth_password_func(
         password_characters,
         password_length,
         interval,
-        epoch
+        epoch,
+        algorithm
     ) = try parse_secret_func(secret: secret)
 
-    // Define the timestamp.
-    let timestamp_value: Double
-
-    // Check if a timestamp was provided.
-    if let provided_timestamp = timestamp {
-
-        // Check if the timestamp is valid.
-        guard let numeric_timestamp = provided_timestamp as? NSNumber,
-              CFGetTypeID(numeric_timestamp) != CFBooleanGetTypeID(),
-              !(numeric_timestamp is NSDecimalNumber) else {
-
-            // Raise an error.
-            throw SecretValidationError.type_error(
-                "Timestamp must be an integer or float"
-            )
-        }
-
-        // Convert the timestamp into a numeric value.
-        timestamp_value = numeric_timestamp.doubleValue
-
-    } else {
-
-        // Set the current timestamp.
-        timestamp_value = Date().timeIntervalSince1970
-    }
+    let timestamp_value = Date().timeIntervalSince1970
 
     // Check if the timestamp is within the valid range.
     if (!(timestamp_value >= 0 &&
@@ -193,20 +181,22 @@ func create_leoauth_password_func(
     )
 
     // Generate the rotating authentication key.
-    let randomized_rak = _hmac_sha256_func(
+    let randomized_rak = try _hmac_func(
         key: decoded_rak,
-        data: Data("LeoAuth-v1-RAK:".utf8)
+        data: Data("LeoAuth-Randomize:".utf8)
             + time_bytes
             + interval_bytes
-            + epoch_bytes
+            + epoch_bytes,
+        algorithm: algorithm
     )
 
     // Derive the password generation key.
-    let password_key = _hmac_sha256_func(
+    let password_key = try _hmac_func(
         key: decoded_secret,
-        data: Data("LeoAuth-v1-Password:".utf8)
+        data: Data("LeoAuth-Derive:".utf8)
             + randomized_rak
-            + Data(password_type.utf8)
+            + Data(password_type.utf8),
+        algorithm: algorithm
     )
 
     // Define the password criteria.
@@ -241,17 +231,18 @@ func create_leoauth_password_func(
     var block_index = 0
 
     // Initialize the deterministic byte generator.
-    func generate_bytes_func() -> UInt8 {
+    func generate_bytes_func() throws -> UInt8 {
 
         // Check if a new cryptographic block is required.
         if (block_index >= generated_block.count) {
 
             // Generate a new cryptographic block.
             generated_block = Array(
-                _hmac_sha256_func(
+                try _hmac_func(
                     key: password_key,
-                    data: Data("LeoAuth-v1-Stream:".utf8)
-                        + _integer_to_bytes_func(value: counter)
+                    data: Data("LeoAuth-Generate:".utf8)
+                        + _integer_to_bytes_func(value: counter),
+                    algorithm: algorithm
                 )
             )
 
@@ -285,7 +276,7 @@ func create_leoauth_password_func(
         while (generated_characters.count < password_length) {
 
             // Grab the next cryptographic byte.
-            let generated_byte = Int(generate_bytes_func())
+            let generated_byte = Int(try generate_bytes_func())
 
             // Reject bytes that would introduce modulo bias.
             if (generated_byte >= sampling_limit) {
@@ -330,21 +321,34 @@ private func _integer_to_bytes_func(value: UInt64) -> Data {
     }
 }
 
-// This function generates an HMAC-SHA256 digest.
-private func _hmac_sha256_func(
+private func _hmac_func(
     key: Data,
-    data: Data
-) -> Data {
+    data: Data,
+    algorithm: String
+) throws -> Data {
 
     // Create the symmetric key.
     let symmetric_key = SymmetricKey(data: key)
 
-    // Generate the HMAC-SHA256 digest.
-    let digest = HMAC<SHA256>.authenticationCode(
-        for: data,
-        using: symmetric_key
-    )
-
-    // Return the generated digest.
-    return Data(digest)
+    switch algorithm {
+    case "SHA1":
+        return Data(HMAC<Insecure.SHA1>.authenticationCode(
+            for: data,
+            using: symmetric_key
+        ))
+    case "SHA256":
+        return Data(HMAC<SHA256>.authenticationCode(
+            for: data,
+            using: symmetric_key
+        ))
+    case "SHA512":
+        return Data(HMAC<SHA512>.authenticationCode(
+            for: data,
+            using: symmetric_key
+        ))
+    default:
+        throw SecretValidationError.value_error(
+            "Algorithm is not supported"
+        )
+    }
 }
